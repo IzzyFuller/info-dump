@@ -2,7 +2,7 @@
 name = "info_dump"
 version = "0.1.0"
 description = "Voice I/O library with TTS and STT via mlx-audio"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
     "mlx-audio",
     "fastmcp",
@@ -10,6 +10,8 @@ dependencies = [
     "numpy",
     "webrtcvad",
     "pydantic>=2.0",
+    # spacy model required by mlx-audio's G2P - installed from GitHub release
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +24,9 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/info_dump"]

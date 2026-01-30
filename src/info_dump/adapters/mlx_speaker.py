@@ -1,8 +1,12 @@
+import logging
+
 import mlx.core as mx
 from mlx_audio.tts.audio_player import AudioPlayer
 from mlx_audio.tts.utils import load_model
 
 from info_dump.ports import SpeakResponse
+
+logger = logging.getLogger(__name__)
 
 _model = None
 _SAMPLE_RATE = 24000
