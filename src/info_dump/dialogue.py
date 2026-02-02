@@ -8,6 +8,7 @@ def converse(
     listener: Listener,
     on_input: Callable[[str], str],
     stop_phrase: str | None = "goodbye",
+    voice: str = "af_heart",
 ) -> None:
     """Run a continuous conversation loop.
 
@@ -22,14 +23,15 @@ def converse(
         on_input: Callback that takes user text and returns response text.
         stop_phrase: Optional phrase to end conversation (case-insensitive).
                     Set to None to run indefinitely.
+        voice: Voice ID for TTS (default "af_heart").
     """
     while True:
         user_response = listener.listen()
         user_text = user_response.text
 
         if stop_phrase and stop_phrase.lower() in user_text.lower():
-            speaker.speak("Goodbye!", voice="af_heart")
+            speaker.speak("Goodbye!", voice=voice)
             break
 
         response = on_input(user_text)
-        speaker.speak(response, voice="af_heart")
+        speaker.speak(response, voice=voice)

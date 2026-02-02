@@ -69,9 +69,6 @@ class MLXListener:
             while not speech_started or silent_frames < max_silent_frames:
                 sd.sleep(int(_FRAME_DURATION_MS))
 
-        if not frames:
-            return ListenResponse(text="", language="en")
-
         audio_int16 = np.frombuffer(b"".join(frames), dtype=np.int16)
         audio_float = audio_int16.astype(np.float32) / 32767.0
 

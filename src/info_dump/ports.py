@@ -22,7 +22,8 @@ class GenerateAudioResponse(BaseModel):
 
     audio_path: str = Field(..., description="Path to the generated audio file")
     duration_seconds: float = Field(..., description="Audio duration in seconds")
-    sample_rate: int = Field(..., description="Audio sample rate in Hz")
+    sample_rate: int = Field(..., description="Audio sample rate in Hz (always 16000)")
+
 
 
 class ListenResponse(BaseModel):
@@ -33,10 +34,28 @@ class ListenResponse(BaseModel):
 
 
 class Speaker(Protocol):
-    """Protocol for text-to-speech adapters."""
+    """Protocol for text-to-speech adapters.
+
+    Implementations must output 16kHz audio for lip-sync compatibility.
+    Adapters are responsible for resampling if their TTS engine outputs
+    a different native sample rate.
+    """
 
     def speak(self, text: str, voice: str) -> SpeakResponse:
         """Speak text, blocking until playback completes."""
+        ...
+
+    def generate_audio(self, text: str, voice: str, output_path: str) -> GenerateAudioResponse:
+        """Generate audio and save to file without playback.
+
+        Args:
+            text: The text to convert to speech.
+            voice: Voice ID, can be comma-separated for blending.
+            output_path: Path to save the .wav file.
+
+        Returns:
+            GenerateAudioResponse with file path, duration, and sample rate (16kHz).
+        """
         ...
 
 

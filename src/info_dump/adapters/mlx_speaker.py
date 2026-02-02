@@ -6,6 +6,7 @@ import numpy as np
 import soundfile as sf
 from mlx_audio.tts.audio_player import AudioPlayer
 from mlx_audio.tts.utils import load_model
+from scipy import signal
 
 from info_dump.ports import GenerateAudioResponse, SpeakResponse
 
@@ -13,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 _model = None
 _player: AudioPlayer | None = None
-_SAMPLE_RATE = 24000
+_KOKORO_SAMPLE_RATE = 24000  # Model's native rate (fixed)
+_OUTPUT_SAMPLE_RATE = 16000  # For rhubarb lip-sync compatibility
 
 
 def _get_model():
@@ -73,7 +75,7 @@ class MLXSpeaker:
             GenerateAudioResponse with file path, duration, and sample rate.
         """
         model = _get_model()
-        sample_rate = getattr(model, "sample_rate", _SAMPLE_RATE)
+        kokoro_rate = getattr(model, "sample_rate", _KOKORO_SAMPLE_RATE)
 
         audio_chunks = []
         for result in model.generate(text=text, voice=voice):
@@ -83,17 +85,21 @@ class MLXSpeaker:
             return GenerateAudioResponse(
                 audio_path=output_path,
                 duration_seconds=0.0,
-                sample_rate=sample_rate,
+                sample_rate=_OUTPUT_SAMPLE_RATE,
             )
 
         full_audio = np.concatenate(audio_chunks)
 
+        # Resample from Kokoro's native 24kHz to 16kHz for rhubarb lip-sync
+        num_samples = int(len(full_audio) * _OUTPUT_SAMPLE_RATE / kokoro_rate)
+        resampled = signal.resample(full_audio, num_samples)
+
         output_file = Path(output_path)
         output_file.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(str(output_file), full_audio, sample_rate)
+        sf.write(str(output_file), resampled, _OUTPUT_SAMPLE_RATE)
 
         return GenerateAudioResponse(
             audio_path=str(output_file.absolute()),
-            duration_seconds=len(full_audio) / sample_rate,
-            sample_rate=sample_rate,
+            duration_seconds=len(resampled) / _OUTPUT_SAMPLE_RATE,
+            sample_rate=_OUTPUT_SAMPLE_RATE,
         )

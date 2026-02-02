@@ -9,6 +9,7 @@ dependencies = [
     "sounddevice",
     "soundfile",
     "numpy",
+    "scipy",
     "webrtcvad",
     "pydantic>=2.0",
     # spacy model required by mlx-audio's G2P - installed from GitHub release
@@ -42,3 +43,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+
+[dependency-groups]
+dev = [
+    "pytest-cov>=7.0.0",
+]
