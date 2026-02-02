@@ -2,7 +2,7 @@ from fastmcp import FastMCP
 
 from info_dump.adapters.mlx_listener import MLXListener
 from info_dump.adapters.mlx_speaker import MLXSpeaker
-from info_dump.ports import ListenResponse, SpeakRequest, SpeakResponse
+from info_dump.ports import GenerateAudioResponse, ListenResponse, SpeakRequest, SpeakResponse
 
 mcp = FastMCP("info_dump")
 
@@ -36,3 +36,9 @@ def speak(request: SpeakRequest) -> SpeakResponse:
 def listen(silence_timeout: float = 1.0) -> ListenResponse:
     """Listen for speech with VAD, return transcription when user stops talking."""
     return _get_listener().listen(silence_timeout=silence_timeout)
+
+
+@mcp.tool()
+def generate_audio(text: str, voice: str, output_path: str) -> GenerateAudioResponse:
+    """Generate audio from text and save to file. For avatar rendering or non-playback uses."""
+    return _get_speaker().generate_audio(text, voice, output_path)

@@ -17,6 +17,14 @@ class SpeakResponse(BaseModel):
     duration_seconds: float = Field(..., description="Audio duration played")
 
 
+class GenerateAudioResponse(BaseModel):
+    """Response model for the generate_audio tool."""
+
+    audio_path: str = Field(..., description="Path to the generated audio file")
+    duration_seconds: float = Field(..., description="Audio duration in seconds")
+    sample_rate: int = Field(..., description="Audio sample rate in Hz")
+
+
 class ListenResponse(BaseModel):
     """Response model for the listen tool."""
 

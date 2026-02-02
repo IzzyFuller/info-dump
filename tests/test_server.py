@@ -244,3 +244,41 @@ class TestMLXListener:
 
         assert result.text == "Test"
         assert sleep_count[0] >= 66
+
+
+class TestGenerateAudioTool:
+    """Tests for the generate_audio MCP tool."""
+
+    @pytest.fixture
+    async def client(self):
+        """Create test client connected to in-memory server."""
+        from fastmcp import Client
+
+        from info_dump.server import mcp
+
+        async with Client(mcp) as client:
+            yield client
+
+    @patch("info_dump.adapters.mlx_speaker.sf")
+    @patch("info_dump.adapters.mlx_speaker.load_model")
+    async def test_generate_audio_returns_file_path(
+        self, mock_load_model: MagicMock, mock_sf: MagicMock, client, tmp_path
+    ) -> None:
+        """generate_audio tool saves WAV and returns path with metadata."""
+        import mlx.core as mx
+
+        mock_result = MagicMock()
+        mock_result.audio = mx.zeros(24000)
+        mock_model = MagicMock()
+        mock_model.generate.return_value = [mock_result]
+        mock_model.sample_rate = 24000
+        mock_load_model.return_value = mock_model
+
+        output_path = str(tmp_path / "output.wav")
+        result = await client.call_tool(
+            "generate_audio",
+            {"text": "Hello", "voice": "af_heart", "output_path": output_path},
+        )
+
+        assert output_path in str(result.data)
+        mock_sf.write.assert_called_once()

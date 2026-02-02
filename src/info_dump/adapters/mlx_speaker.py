@@ -1,20 +1,19 @@
 import logging
-import threading
-import time
+import tempfile
+from pathlib import Path
 
-import mlx.core as mx
+import numpy as np
+import soundfile as sf
 from mlx_audio.tts.audio_player import AudioPlayer
 from mlx_audio.tts.utils import load_model
 
-from info_dump.ports import SpeakResponse
+from info_dump.ports import GenerateAudioResponse, SpeakResponse
 
 logger = logging.getLogger(__name__)
 
 _model = None
 _player: AudioPlayer | None = None
 _SAMPLE_RATE = 24000
-_playback_lock = threading.Lock()
-_is_speaking = False
 
 
 def _get_model():
@@ -33,71 +32,68 @@ def _get_player(sample_rate: int) -> AudioPlayer:
     return _player
 
 
-def _generate_and_play(text: str, voice: str) -> None:
-    """Generate audio and play it in the background."""
-    global _is_speaking
-
-    try:
-        with _playback_lock:
-            _is_speaking = True
-
-        model = _get_model()
-        sample_rate = getattr(model, "sample_rate", _SAMPLE_RATE)
-        player = _get_player(sample_rate)
-
-        for result in model.generate(text=text, voice=voice):
-            player.queue_audio(result.audio)
-
-        player.wait_for_drain()
-    except Exception as e:
-        logger.exception(f"Error in background playback: {e}")
-    finally:
-        with _playback_lock:
-            _is_speaking = False
-
-
 class MLXSpeaker:
     """Kokoro TTS speaker using mlx-audio."""
 
     def speak(self, text: str, voice: str) -> SpeakResponse:
-        """Speak text aloud. Returns immediately, plays in background.
+        """Speak text aloud. Blocks until playback completes.
 
         Args:
             text: The text to speak.
             voice: Voice ID, can be comma-separated for blending (e.g., 'af_nicole,am_puck').
 
         Returns:
-            SpeakResponse with success status. Duration is estimated from text length.
+            SpeakResponse with success status and actual audio duration.
         """
-        # Wait for any current playback to finish
-        while True:
-            with _playback_lock:
-                if not _is_speaking:
-                    break
-            time.sleep(0.1)
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            temp_path = f.name
 
-        # Pre-load model to fail fast if there's an issue
+        result = self.generate_audio(text, voice, temp_path)
+
+        if result.duration_seconds == 0:
+            return SpeakResponse(success=False, duration_seconds=0.0)
+
+        player = _get_player(result.sample_rate)
+        audio_data, _ = sf.read(temp_path)
+        player.queue_audio(audio_data)
+        player.wait_for_drain()
+        player.stop()
+
+        return SpeakResponse(success=True, duration_seconds=result.duration_seconds)
+
+    def generate_audio(self, text: str, voice: str, output_path: str) -> GenerateAudioResponse:
+        """Generate audio and save to a file.
+
+        Args:
+            text: The text to convert to speech.
+            voice: Voice ID, can be comma-separated for blending.
+            output_path: Path to save the .wav file.
+
+        Returns:
+            GenerateAudioResponse with file path, duration, and sample rate.
+        """
         model = _get_model()
         sample_rate = getattr(model, "sample_rate", _SAMPLE_RATE)
 
-        # Pre-create player
-        _get_player(sample_rate)
+        audio_chunks = []
+        for result in model.generate(text=text, voice=voice):
+            audio_chunks.append(np.array(result.audio))
 
-        # Estimate duration (~150 words per minute, ~5 chars per word)
-        estimated_duration = len(text) / 5 / 150 * 60
+        if not audio_chunks:
+            return GenerateAudioResponse(
+                audio_path=output_path,
+                duration_seconds=0.0,
+                sample_rate=sample_rate,
+            )
 
-        # Start background generation and playback
-        playback_thread = threading.Thread(
-            target=_generate_and_play,
-            args=(text, voice),
-            daemon=True,
+        full_audio = np.concatenate(audio_chunks)
+
+        output_file = Path(output_path)
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(str(output_file), full_audio, sample_rate)
+
+        return GenerateAudioResponse(
+            audio_path=str(output_file.absolute()),
+            duration_seconds=len(full_audio) / sample_rate,
+            sample_rate=sample_rate,
         )
-        playback_thread.start()
-
-        return SpeakResponse(success=True, duration_seconds=estimated_duration)
-
-    @staticmethod
-    def is_speaking() -> bool:
-        """Check if audio is currently playing."""
-        with _playback_lock:
-            return _is_speaking
